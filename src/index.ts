@@ -74,48 +74,50 @@ app.put("/chat/:threadId", async(req: Request, res: Response) => {
 
   let messages =  (await langGraph.getState(config)).values.messages;
   console.log("Messages before update:", messages);
-  const targetMessageIndex = messages.findIndex((msg: BaseMessage) => msg.id === messageId);
-  if (targetMessageIndex === -1) {
-     res.status(404).json({ error: "Message not found" });
-  }
+  // const targetMessageIndex = messages.findIndex((msg: BaseMessage) => msg.id === messageId);
+  // if (targetMessageIndex === -1) {
+  //    res.status(404).json({ error: "Message not found" });
+  // }
    
-  const targetMessage = messages[targetMessageIndex];
-  const messagesToDelete = messages.slice(targetMessageIndex + 1);
+  // const targetMessage = messages[targetMessageIndex];
+  // const messagesToDelete = messages.slice(targetMessageIndex + 1);
     
-    console.log(`Found target message at index ${targetMessageIndex}`);
-    console.log(`Will delete ${messagesToDelete.length} messages after it`);
+  //   console.log(`Found target message at index ${targetMessageIndex}`);
+  //   console.log(`Will delete ${messagesToDelete.length} messages after it`);
 
-    // Delete all messages that come after the target message
-    for (const msgToDelete of messagesToDelete) {
-      await langGraph.updateState(config, { 
-        messages: new RemoveMessage({ id: msgToDelete.id }) 
-      });
+  //   // Delete all messages that come after the target message
+  //   for (const msgToDelete of messagesToDelete) {
+  //     await langGraph.updateState(config, { 
+  //       messages: new RemoveMessage({ id: msgToDelete.id }) 
+  //     });
+  //   }
+
+  //   // Now delete the target message itself (we'll replace it with updated version)
+  //   await langGraph.updateState(config, { 
+  //     messages: new RemoveMessage({ id: messageId }) 
+  //   });
+
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i];
+    
+    await langGraph.updateState(config, {
+      messages: new RemoveMessage({ id: msg.id }),
+    });
+  
+    if (msg._getType?.() === 'human') {
+      console.log(`Deleted last HumanMessage at index ${i}`);
+      break;
     }
-
-    // Now delete the target message itself (we'll replace it with updated version)
+  }
 
     const humanMessage : BaseMessage = new HumanMessage({
       id: messageId,
       content: updateQuery,
     })
 
-    await langGraph.updateState(config, { 
-      messages: [humanMessage] 
-    });
+ 
 
-    const response =  await langGraph.invoke({}, config);
-
-     // Create the updated message
-   
-
-
-  // const updatedMessage = messages?.find((message: BaseMessage) => message.id === messageId);
-  // updatedMessage.content = "Updated message"
-  // await langGraph.updateState(config, { messages: updatedMessage });
-  // messages =  (await langGraph.getState(config)).values.messages;
-  // console.log("Updated Messages:", messages);
-
-  
+    const response = await langGraph.invoke({ messages: [humanMessage] }, config);
   
   res.send({
     response: response,
