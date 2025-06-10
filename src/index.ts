@@ -8,6 +8,7 @@ import {v4 as uuidv4} from "uuid";
 const app = express();
 
 
+const executionControllers = new Map<string, AbortController>();
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -22,7 +23,11 @@ app.post("/chat", async (req: Request, res: Response) => {
 
   console.log("Received message:", query);
   console.log("Received threadId:", threadId);
-  const config = { configurable: { thread_id: threadId } };
+  const controller = new AbortController();
+  console.log(controller)
+  
+  executionControllers.set(threadId, controller);
+  const config = { configurable: { thread_id: threadId },signal: controller.signal, };
   const message = new HumanMessage({
     id: uuidv4(),
     content: query,
@@ -35,6 +40,19 @@ app.post("/chat", async (req: Request, res: Response) => {
   });
 });
 
+app.post("/stop", (req: Request, res: Response) => {
+  const { threadId } = req.body;
+  const controller = executionControllers.get(threadId);
+
+  if (controller) {
+    controller.abort();
+    console.log(`Execution for thread ${threadId} stopped.`);
+    res.json({ message: `Execution for thread ${threadId} stopped.` });
+  } else {
+    res.status(404).json({ error: `No active execution for thread ${threadId}.` });
+  }
+});
+
 app.post("/chat/:threadId", async(req: Request, res: Response) => {
   const { threadId } = req.params;
   const checkpointer = new PostgresSaver(pool);
@@ -43,7 +61,6 @@ app.post("/chat/:threadId", async(req: Request, res: Response) => {
   console.log(`Received thread ${threadId}`);
   // const messages =  await checkpointer.get(config);
   let messages =  (await langGraph.getState(config)).values.messages;
-
   const filteredMesagesResponse = filterMessages(messages, {
     includeTypes : ["human", "ai"],
   })
@@ -52,7 +69,7 @@ app.post("/chat/:threadId", async(req: Request, res: Response) => {
 
   console.log("Messages:", messages);
 
-  console.log("Filtered Messages:", filteredMesagesResponse);
+  // console.log("Filtered Messages:", filteredMesagesResponse);
   
   // for await (const message of messages) {
   //   console.log(message);
