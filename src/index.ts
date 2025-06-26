@@ -119,19 +119,34 @@ app.put("/chat/:threadId", async(req: Request, res: Response) => {
 });
 
 
-app.put("/chat/delete/:threadId", async(req: Request, res: Response) => {
+app.put("/chat/delete/:threadId", async (req: Request, res: Response) => {
   const { threadId } = req.params;
-  console.log(`Received thread ${threadId}`);
+  console.log(`Received thread ${threadId} for deletion`);
 
-  
-  
+  const client = await pool.connect();
 
-  
-  
-  
-  res.send({
-    response: response,
-  })
+  try {
+    await client.query('BEGIN');
+
+    // Delete from checkpoint_writes
+    await client.query('DELETE FROM checkpoint_writes WHERE thread_id = $1', [threadId]);
+
+    // Delete from checkpoint_blobs
+    await client.query('DELETE FROM checkpoint_blobs WHERE thread_id = $1', [threadId]);
+
+    // Delete from checkpoint
+    await client.query('DELETE FROM checkpoints WHERE thread_id = $1', [threadId]);
+
+    await client.query('COMMIT');
+    console.log(`Successfully deleted data for thread ${threadId}`);
+    res.status(200).json({ message: 'Thread data deleted successfully' });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Error deleting thread data:', error);
+    res.status(500).json({ error: 'An error occurred while deleting thread data' });
+  } finally {
+    client.release();
+  }
 });
 
 app.listen(3002, () => {
