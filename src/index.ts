@@ -69,11 +69,7 @@ app.post("/chat/:threadId", async(req: Request, res: Response) => {
 
   console.log("Messages:", messages);
 
-  // console.log("Filtered Messages:", filteredMesagesResponse);
   
-  // for await (const message of messages) {
-  //   console.log(message);
-  // }
 
 
   res.send({
@@ -91,28 +87,7 @@ app.put("/chat/:threadId", async(req: Request, res: Response) => {
 
   let messages =  (await langGraph.getState(config)).values.messages;
   console.log("Messages before update:", messages);
-  // const targetMessageIndex = messages.findIndex((msg: BaseMessage) => msg.id === messageId);
-  // if (targetMessageIndex === -1) {
-  //    res.status(404).json({ error: "Message not found" });
-  // }
-   
-  // const targetMessage = messages[targetMessageIndex];
-  // const messagesToDelete = messages.slice(targetMessageIndex + 1);
-    
-  //   console.log(`Found target message at index ${targetMessageIndex}`);
-  //   console.log(`Will delete ${messagesToDelete.length} messages after it`);
-
-  //   // Delete all messages that come after the target message
-  //   for (const msgToDelete of messagesToDelete) {
-  //     await langGraph.updateState(config, { 
-  //       messages: new RemoveMessage({ id: msgToDelete.id }) 
-  //     });
-  //   }
-
-  //   // Now delete the target message itself (we'll replace it with updated version)
-  //   await langGraph.updateState(config, { 
-  //     messages: new RemoveMessage({ id: messageId }) 
-  //   });
+  
 
   for (let i = messages.length - 1; i >= 0; i--) {
     const msg = messages[i];
@@ -126,6 +101,8 @@ app.put("/chat/:threadId", async(req: Request, res: Response) => {
       break;
     }
   }
+  let deletedMessages =  (await langGraph.getState(config)).values.messages;
+  console.log("Messages after deletion:", deletedMessages);
 
     const humanMessage : BaseMessage = new HumanMessage({
       id: messageId,
@@ -135,6 +112,22 @@ app.put("/chat/:threadId", async(req: Request, res: Response) => {
  
 
     const response = await langGraph.invoke({ messages: [humanMessage] }, config);
+  
+  res.send({
+    response: response,
+  })
+});
+
+
+app.put("/chat/delete/:threadId", async(req: Request, res: Response) => {
+  const { threadId } = req.params;
+  console.log(`Received thread ${threadId}`);
+
+  
+  
+
+  
+  
   
   res.send({
     response: response,
